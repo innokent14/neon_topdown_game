@@ -345,6 +345,7 @@
   let hintTimer = 0;
   let hudLow = false;
   let lastFrame = performance.now();
+  let lastHudPaint = 0;
 
   const hudCache = {
     hp: null, score: null, wave: null, left: null, best: null, combo: null, overheated: null, map: null,
@@ -623,11 +624,13 @@
           w.y + w.h < camera.y - 30 || w.y > camera.y + H + 30) continue;
 
       ctx.save();
-      ctx.shadowColor = U.hexA(p.accent, 0.65);
-      ctx.shadowBlur = 16;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.18;
+      ctx.drawImage(FX.glow(p.accent), w.x - 14, w.y - 14, w.w + 28, w.h + 28);
+      ctx.restore();
+
       ctx.fillStyle = 'rgba(10,18,32,0.97)';
       ctx.fillRect(w.x, w.y, w.w, w.h);
-      ctx.restore();
 
       ctx.strokeStyle = U.hexA(p.accent, 0.55);
       ctx.lineWidth = 1.3;
@@ -4215,7 +4218,6 @@
       }
     }
 
-    updateHud(false);
   }
 
   function frame(now) {
@@ -4250,7 +4252,10 @@
     }
 
     render();
-    updateHud(false);
+    if (now - lastHudPaint > 50) {
+      lastHudPaint = now;
+      updateHud(false);
+    }
   }
 
   /* ---------- ввод ---------- */

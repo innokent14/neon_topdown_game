@@ -41,7 +41,7 @@ if [ -d "$ROOT/icons" ]; then cp -r "$ROOT/icons" "$ASSETS/www/"; fi
 javac --release 8 -classpath "$PLATFORM" -d "$BUILD/classes" \
   "$ANDROID/src/com/neonarena/game/MainActivity.java"
 "$BT/d8" --min-api 23 --lib "$PLATFORM" --output "$BUILD/dex" \
-  "$BUILD/classes/com/neonarena/game/MainActivity.class"
+  "$BUILD"/classes/com/neonarena/game/*.class
 
 # add dex to apk
 python3 - "$BUILD/unsigned.apk" "$BUILD/dex/classes.dex" <<'PY'

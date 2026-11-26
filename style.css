@@ -1462,3 +1462,123 @@ kbd {
 .stick-caption { bottom: auto; top: -16px; text-shadow: 0 0 8px rgba(0,0,0,.7); }
 
 .title-panel .title-best { display: none; }
+
+/* Android / small viewport refinements */
+.touch-hint {
+  display: none;
+  margin-top: 14px;
+  font-family: var(--mono);
+  font-size: clamp(8px, 1.1vh, 10px);
+  line-height: 1.7;
+  letter-spacing: .07em;
+  color: var(--muted);
+}
+.touch-mode .touch-hint { display: block; }
+.touch-mode .title-panel .controls { display: none; }
+.touch-mode .btn .key { display: none; }
+
+@media (max-width: 720px), (max-height: 520px) {
+  #screen-maps .select-wrap,
+  #screen-ships .select-wrap { padding-bottom: 8px; }
+  #screen-maps .btn-row,
+  #screen-ships .btn-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    margin-top: 8px;
+    margin-bottom: 0;
+    padding: 12px 0 6px;
+    background: linear-gradient(180deg, rgba(4, 8, 16, 0), rgba(4, 8, 16, .94) 38%);
+  }
+  #screen-maps .map-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #screen-maps .map-card {
+    border-top: 2px solid var(--map-accent, var(--cyan));
+    background: linear-gradient(145deg, var(--map-a, #0b1830), var(--map-b, #04070f));
+  }
+  #screen-maps .map-thumb { display: none; }
+  #screen-maps .map-body { padding: 8px 8px 7px; background: rgba(4, 8, 16, .55); }
+  #screen-maps .map-tag { font-size: 6.5px; letter-spacing: .1em; margin-bottom: 3px; }
+  #screen-maps .map-name { font-size: 12px; line-height: 1.2; margin-bottom: 2px; }
+  #screen-maps .map-desc { display: none; }
+  #screen-maps .map-foot { font-size: 6.5px; gap: 3px; margin-top: 6px; }
+  #screen-ships .ship-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #screen-ships .ship-card { min-height: 0; padding: 8px; gap: 2px; }
+  #screen-ships .ship-glyph { display: none; }
+  #screen-ships .ship-name { font-size: 14px; }
+  #screen-ships .ship-role { font-size: 6.5px; letter-spacing: .16em; }
+  #screen-ships .ship-stats { display: none; }
+  #screen-ships .ship-ability { font-size: 7px; line-height: 1.35; padding-top: 4px; }
+  #screen-ships .ship-passive { display: none; }
+  #screen-ships .ship-card.selected::after { font-size: 6px; top: 6px; right: 7px; }
+}
+
+/* Compact journal for phones / short landscape */
+@media (max-width: 900px), (max-height: 520px) {
+  .codex-wrap {
+    height: 94%;
+    max-height: 94%;
+    gap: 6px;
+    padding: 2px 4px;
+  }
+  .codex-head {
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .codex-heading .eyebrow { display: none; }
+  .codex-head .screen-title { font-size: clamp(20px, 5vh, 30px); letter-spacing: .06em; }
+  .codex-head .tabs { margin: 0; gap: 4px; }
+  .codex-head .tab { padding: 6px 9px; font-size: 8px; }
+  .codex-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    gap: 5px;
+  }
+  .codex-list {
+    display: flex;
+    flex: 0 0 46px;
+    height: 46px;
+    max-height: 46px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 4px;
+    padding: 4px;
+    scrollbar-width: none;
+  }
+  .codex-list::-webkit-scrollbar { display: none; }
+  .codex-item {
+    flex: 0 0 auto;
+    width: auto;
+    max-width: 125px;
+    padding: 6px 8px;
+    border: 1px solid rgba(62, 233, 255, .1);
+    gap: 5px;
+  }
+  .codex-item-name { font-size: 8px; max-width: 88px; }
+  .codex-item-state { display: none; }
+  .codex-detail {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 10px 12px;
+  }
+  .codex-detail h3 { font-size: 22px; }
+  .codex-detail .codex-role { font-size: 8px; }
+  .codex-detail .codex-desc { margin: 6px 0; font-size: 8.5px; line-height: 1.5; }
+  .codex-statline { gap: 4px 12px; padding: 6px 0; margin: 4px 0; font-size: 8px; }
+  .codex-hint { margin-top: 5px; padding: 7px 9px; font-size: 8px; line-height: 1.45; }
+  .codex-kills { margin-top: 6px; font-size: 8px; }
+  .codex-locked-note { margin-top: 8px; padding: 8px; font-size: 8px; }
+  .codex-foot { flex: 0 0 auto; }
+  .codex-progress { font-size: 7px; letter-spacing: .1em; }
+  #codex-back { padding: 8px 12px; font-size: 8px; }
+}

@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'neon-arena-v1';
+const CACHE = 'neon-arena-v2';
 const ASSETS = [
   './',
   './index.html',

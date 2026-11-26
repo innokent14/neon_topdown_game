@@ -7,7 +7,7 @@ const FX = (() => {
   const particles = [];
   const rings = [];
   const texts = [];
-  const MAX_PARTICLES = 440;
+  const MAX_PARTICLES = ((navigator.maxTouchPoints || 0) > 0 || window.innerWidth < 900) ? 320 : 440;
 
   let shakeAmount = 0;
   let shakeX = 0;

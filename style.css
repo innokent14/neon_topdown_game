@@ -1584,3 +1584,72 @@ kbd {
 }
 
 .title-panel .ver { color: var(--cyan); opacity: .8; letter-spacing: .12em; }
+
+/* ---------- economy / auto-aim ---------- */
+.coin-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: clamp(8px, 1.05vh, 10px);
+  letter-spacing: .12em;
+  color: var(--amber);
+}
+.coin-line .coin-mark {
+  font-size: 1.1em;
+  color: var(--amber);
+  text-shadow: 0 0 10px rgba(255, 182, 72, .55);
+}
+.coin-gain {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: clamp(8px, 1.1vh, 10px);
+  letter-spacing: .12em;
+  color: var(--amber);
+}
+.ship-price {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  z-index: 2;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 182, 72, .35);
+  border-radius: 2px;
+  background: rgba(255, 182, 72, .06);
+  font-size: clamp(7px, .9vh, 8px);
+  letter-spacing: .06em;
+  color: var(--amber);
+}
+.ship-card.locked {
+  border-style: dashed;
+  border-color: rgba(255, 182, 72, .28);
+}
+.ship-card.locked:hover,
+.ship-card.locked:focus-visible {
+  border-color: var(--amber);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 24px rgba(255, 182, 72, .12);
+}
+.ship-card.locked .ship-name { color: #d7c7a8; }
+.ship-card.locked .ship-ability { color: #b9a98c; }
+.ship-card.locked .ship-ability b { color: var(--amber); }
+
+.stick-zone.aim.auto .stick-caption {
+  color: var(--amber);
+  text-shadow: 0 0 10px rgba(255, 182, 72, .6);
+}
+.stick-zone.aim.auto .stick-base {
+  border-color: rgba(255, 182, 72, .42);
+  box-shadow: 0 0 24px rgba(255, 182, 72, .12), inset 0 0 24px rgba(255, 182, 72, .06);
+}
+
+@media (max-width: 720px), (max-height: 520px) {
+  .ship-price { font-size: 6px; top: 6px; right: 7px; padding: 1px 3px; }
+  .coin-gain { font-size: 7px; margin-top: 5px; }
+  .mission-flag { font-size: 6px; }
+}
+
+@supports (flex-wrap: wrap) {
+  .map-foot { flex-wrap: wrap; }
+}

@@ -28,6 +28,7 @@
         overheated: result.overheats > 0,
         boss: result.bossSeen === true && result.bossKilled === true,
         codex: result.codex >= 8,
+        economy: result.runCoins > 0,
         noErrors: errors.length === 0,
       };
       const pass = Object.values(checks).every(Boolean);

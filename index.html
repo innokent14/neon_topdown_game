@@ -64,6 +64,7 @@
           <div class="stat-label">СЧЁТ</div>
           <div class="score" id="score">0</div>
           <div class="best">РЕКОРД <span id="best">0</span></div>
+          <div class="coin-line"><span class="coin-mark">◆</span><span id="hud-coins">0</span></div>
           <div class="combo" id="combo">
             <span id="combo-mult">×1</span>
             <div class="combo-track"><div id="combo-fill"></div></div>
@@ -81,7 +82,7 @@
     <!-- main menu -->
     <div class="screen active" id="screen-title">
       <div class="panel title-panel">
-        <div class="eyebrow">ВЫЖИВИ В ВОЛНАХ · <span class="ver">v1.1</span></div>
+        <div class="eyebrow">ВЫЖИВИ В ВОЛНАХ · <span class="ver">v1.2</span></div>
         <h1 class="title">NEON<br><span>ARENA</span></h1>
         <p class="tagline">Пять секторов. Пятнадцать врагов. Пять боссов.<br>Последний сигнал ещё держится.</p>
         <button class="btn primary" id="btn-play" type="button">В БОЙ <span class="key">Enter</span></button>
@@ -96,7 +97,7 @@
           <div><kbd>Space</kbd><span>рывок</span></div>
           <div><kbd>E</kbd><span>способность</span></div>
         </div>
-        <div class="touch-hint">Левый стик — движение · правый — прицел и огонь<br>кнопки — рывок и способность · II — пауза</div>
+        <div class="touch-hint">Левый стик — движение · правый — прицел и огонь<br>тап по правому стику — авто-огонь · кнопки — рывок/способность</div>
         <div class="title-best">РЕКОРД · <span id="title-best">0</span></div>
       </div>
     </div>
@@ -178,6 +179,7 @@
         <div class="eyebrow">ВОЛНА <span id="upgrade-wave">1</span> ЗАЧИЩЕНА</div>
         <h2 class="screen-title">УЛУЧШЕНИЕ</h2>
         <p class="screen-sub">Выбери один модуль — он останется до конца забега</p>
+        <div class="coin-gain" id="upgrade-coins">◆ +0 МОНЕТ · БАЛАНС 0</div>
         <div class="cards" id="upgrade-cards"></div>
         <div class="upgrade-hint">1 / 2 / 3 — выбрать · клик по карте</div>
       </div>
@@ -194,6 +196,7 @@
           <div><span class="stat-label">РЕКОРД</span><strong id="over-best">0</strong></div>
         </div>
         <div class="record" id="record-note">НОВЫЙ РЕКОРД</div>
+        <div class="coin-gain" id="over-coins">◆ 0 МОНЕТ</div>
         <div class="btn-row">
           <button class="btn primary" id="btn-again" type="button">ЕЩЁ РАЗ <span class="key">R</span></button>
           <button class="btn" id="btn-menu" type="button">В МЕНЮ <span class="key">Esc</span></button>
@@ -213,6 +216,7 @@
           <div><span class="stat-label">УБИЙСТВА</span><strong id="victory-kills">0</strong></div>
         </div>
         <div class="record on" id="victory-record">НОВЫЙ РЕКОРД</div>
+        <div class="coin-gain" id="victory-coins">◆ +0 МОНЕТ · БАЛАНС 0</div>
         <div class="btn-row">
           <button class="btn primary" id="btn-victory-again" type="button">ЕЩЁ РАЗ</button>
           <button class="btn" id="btn-victory-menu" type="button">В МЕНЮ</button>
@@ -229,7 +233,7 @@
       <div class="stick-zone aim" id="stick-aim">
         <div class="stick-base"></div>
         <div class="stick-knob" id="stick-aim-knob"></div>
-        <span class="stick-caption">ОГОНЬ</span>
+        <span class="stick-caption" id="stick-aim-caption">ОГОНЬ</span>
       </div>
       <div class="touch-actions">
         <button class="touch-btn ability" id="touch-ability" type="button">СПОСОБНОСТЬ</button>

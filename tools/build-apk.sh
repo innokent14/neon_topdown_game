@@ -8,7 +8,7 @@ PLATFORM="$SDK/platforms/android-34/android.jar"
 ANDROID="$ROOT/android"
 BUILD="$ROOT/tools/apk-build"
 ASSETS="$BUILD/assets"
-OUT="$ANDROID/neon-arena-1.1.apk"
+OUT="$ANDROID/neon-arena-1.2.apk"
 
 if [ ! -x "$BT/aapt2" ] || [ ! -f "$PLATFORM" ]; then
   echo "Android SDK packages missing. Run tools/install-sdk-pack.sh first." >&2

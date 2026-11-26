@@ -189,6 +189,7 @@
     waveLeft: $('wave-left'),
     score: $('score'),
     best: $('best'),
+    hudCoins: $('hud-coins'),
     combo: $('combo'),
     comboMult: $('combo-mult'),
     comboFill: $('combo-fill'),
@@ -214,6 +215,7 @@
     stickMoveKnob: $('stick-move-knob'),
     stickAim: $('stick-aim'),
     stickAimKnob: $('stick-aim-knob'),
+    stickAimCaption: $('stick-aim-caption'),
     touchAbility: $('touch-ability'),
     touchDash: $('touch-dash'),
     touchPause: $('touch-pause'),
@@ -221,6 +223,7 @@
     overScore: $('over-score'),
     overBest: $('over-best'),
     overEyebrow: $('over-eyebrow'),
+    overCoins: $('over-coins'),
     recordNote: $('record-note'),
     screenTitle: $('screen-title'),
     screenMaps: $('screen-maps'),
@@ -232,6 +235,7 @@
     screenVictory: $('screen-victory'),
     upgradeCards: $('upgrade-cards'),
     upgradeWave: $('upgrade-wave'),
+    upgradeCoins: $('upgrade-coins'),
     buildList: $('build-list'),
     mapGrid: $('map-grid'),
     mapTabs: $('map-tabs'),
@@ -252,6 +256,7 @@
     victoryScore: $('victory-score'),
     victoryKills: $('victory-kills'),
     victoryRecord: $('victory-record'),
+    victoryCoins: $('victory-coins'),
     btnPlay: $('btn-play'),
     btnHangar: $('btn-hangar'),
     btnCodex: $('btn-codex'),
@@ -288,15 +293,24 @@
     aimY: 0,
     aimActive: false,
     firing: false,
+    aimHeld: false,
+    autoAim: false,
+    autoFireTimer: 0,
     dash: false,
     ability: false,
   };
+  let autoAimTarget = null;
 
   const game = {
     player: null,
     score: 0,
     kills: 0,
     best: 0,
+    coins: 0,
+    ownedShips: [DATA.SHIPS[0].id],
+    runCoins: 0,
+    lastWaveReward: 0,
+    lastCompletionReward: 0,
     streak: 0,
     comboTimer: 0,
     comboMult: 1,
@@ -348,7 +362,7 @@
   let lastHudPaint = 0;
 
   const hudCache = {
-    hp: null, score: null, wave: null, left: null, best: null, combo: null, overheated: null, map: null,
+    hp: null, score: null, wave: null, left: null, best: null, coins: null, combo: null, overheated: null, map: null,
   };
   let upgradeOptions = [];
 
@@ -365,6 +379,76 @@
     try {
       localStorage.setItem('neon.highscore', String(value));
     } catch (e) { /* ignore */ }
+  }
+
+  function loadCoins() {
+    try {
+      return Math.max(0, Number.parseInt(localStorage.getItem('neon.coins') || '0', 10) || 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveCoins() {
+    try {
+      localStorage.setItem('neon.coins', String(Math.max(0, Math.floor(game.coins))));
+    } catch (e) { /* ignore */ }
+  }
+
+  function loadOwnedShips() {
+    const starter = DATA.SHIPS[0].id;
+    try {
+      const raw = localStorage.getItem('neon.ships');
+      const parsed = raw ? JSON.parse(raw) : null;
+      const owned = Array.isArray(parsed)
+        ? parsed.filter((id) => DATA.SHIPS.some((s) => s.id === id))
+        : [];
+      if (!owned.includes(starter)) owned.unshift(starter);
+      return [...new Set(owned)];
+    } catch (e) {
+      return [starter];
+    }
+  }
+
+  function saveOwnedShips() {
+    try {
+      localStorage.setItem('neon.ships', JSON.stringify(game.ownedShips));
+    } catch (e) { /* ignore */ }
+  }
+
+  function isShipOwned(id) {
+    return id === DATA.SHIPS[0].id || game.ownedShips.includes(id);
+  }
+
+  function shipPrice(ship) {
+    return Math.max(0, ship.price || 0);
+  }
+
+  function grantCoins(amount, label) {
+    amount = Math.max(0, Math.round(amount));
+    if (!amount) return;
+    game.coins += amount;
+    game.runCoins += amount;
+    saveCoins();
+    updateCoinUI();
+    if (label) showToast('◆ +' + U.formatInt(amount) + ' МОНЕТ · ' + label);
+  }
+
+  function updateCoinUI() {
+    if (ui.hudCoins) ui.hudCoins.textContent = U.formatInt(game.coins);
+    if (ui.upgradeCoins) {
+      ui.upgradeCoins.textContent = '◆ +' + U.formatInt(game.lastWaveReward || 0) +
+        ' МОНЕТ · БАЛАНС ' + U.formatInt(game.coins);
+    }
+    if (ui.victoryCoins) {
+      ui.victoryCoins.textContent = '◆ +' + U.formatInt(game.lastCompletionReward || 0) +
+        ' МОНЕТ · БАЛАНС ' + U.formatInt(game.coins);
+    }
+    if (ui.overCoins) {
+      ui.overCoins.textContent = '◆ ЗАРАБОТАНО ' + U.formatInt(game.runCoins) +
+        ' · БАЛАНС ' + U.formatInt(game.coins);
+    }
+    if (ui.titleMeta) updateTitleMeta();
   }
 
   function loadCodex() {
@@ -922,14 +1006,55 @@
     const maxX = Math.max(0, currentMap.w - W);
     const maxY = Math.max(0, currentMap.h - H);
     const p = game.player;
-    const tx = U.clamp((p ? p.x : currentMap.w / 2) - W / 2, 0, maxX);
-    const ty = U.clamp((p ? p.y : currentMap.h / 2) - H / 2, 0, maxY);
-    const k = 1 - Math.exp(-8.5 * dt);
+    let leadX = 0;
+    let leadY = 0;
+    if (p) {
+      // camera leads the ship toward aim and movement, so the visible area
+      // opens up in front of the player instead of sitting dead-centre.
+      const aimLead = 64;
+      leadX = Math.cos(p.angle) * aimLead + U.clamp(p.vx * 0.11, -58, 58);
+      leadY = Math.sin(p.angle) * aimLead + U.clamp(p.vy * 0.11, -58, 58);
+    }
+    const tx = U.clamp((p ? p.x + leadX : currentMap.w / 2) - W / 2, 0, maxX);
+    const ty = U.clamp((p ? p.y + leadY : currentMap.h / 2) - H / 2, 0, maxY);
+    const k = 1 - Math.exp(-7.2 * dt);
     camera.x += (tx - camera.x) * k;
     camera.y += (ty - camera.y) * k;
     if (Math.abs(tx - camera.x) < 0.05) camera.x = tx;
     if (Math.abs(ty - camera.y) < 0.05) camera.y = ty;
     syncMouseWorld();
+  }
+
+  /* авто-наведение для тапа по правому стику */
+  function nearestCombatTarget() {
+    const p = game.player;
+    if (!p || !p.alive) return null;
+    let best = null;
+    let bestD = Infinity;
+    for (const e of enemies) {
+      if (e.dead || e.active === false) continue;
+      const d = U.dist2(p.x, p.y, e.x, e.y);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    if (!best) {
+      for (const c of crystals) {
+        if (c.dead) continue;
+        const d = U.dist2(p.x, p.y, c.x, c.y);
+        if (d < bestD) {
+          bestD = d;
+          best = c;
+        }
+      }
+    }
+    return best;
+  }
+
+  function setAimCaption(auto) {
+    if (ui.stickAimCaption) ui.stickAimCaption.textContent = auto ? 'АВТО · ОГОНЬ' : 'ОГОНЬ';
+    if (ui.stickAim) ui.stickAim.classList.toggle('auto', !!auto);
   }
 
   /* ---------- сущности ---------- */
@@ -987,9 +1112,38 @@
     update(dt) {
       if (!this.alive) return;
 
-      const aim = touchMode && touch.aimActive
-        ? Math.atan2(touch.aimY, touch.aimX)
-        : Math.atan2(mouse.y - this.y, mouse.x - this.x);
+      if (touchMode && touch.autoFireTimer > 0) {
+        touch.autoFireTimer = Math.max(0, touch.autoFireTimer - dt);
+        if (touch.autoFireTimer === 0 && !touch.aimHeld) {
+          touch.autoAim = false;
+          touch.firing = false;
+          touch.aimActive = false;
+          autoAimTarget = null;
+          setAimCaption(false);
+        }
+      }
+
+      let aim;
+      let autoAimHasTarget = true;
+      if (touchMode && touch.aimActive) {
+        if (touch.autoAim) {
+          autoAimTarget = nearestCombatTarget();
+          if (autoAimTarget) {
+            aim = Math.atan2(autoAimTarget.y - this.y, autoAimTarget.x - this.x);
+            touch.aimX = Math.cos(aim);
+            touch.aimY = Math.sin(aim);
+          } else {
+            autoAimHasTarget = false;
+            aim = this.angle;
+          }
+        } else {
+          autoAimTarget = null;
+          aim = Math.atan2(touch.aimY, touch.aimX);
+        }
+      } else {
+        autoAimTarget = null;
+        aim = Math.atan2(mouse.y - this.y, mouse.x - this.x);
+      }
       this.angle = aim;
 
       let ix = 0;
@@ -1142,8 +1296,10 @@
       if (wantAbility && this.abilityCd <= 0) this.activateAbility();
 
       this.fireCd -= dt;
+      const touchFireRequest = touchMode && touch.firing &&
+        (!touch.autoAim || autoAimHasTarget);
       if (
-        (mouse.down || (game.bot.active && game.bot.fire) || (touchMode && touch.firing)) &&
+        (mouse.down || (game.bot.active && game.bot.fire) || touchFireRequest) &&
         this.fireCd <= 0 &&
         !this.overheated
       ) {
@@ -2812,6 +2968,7 @@
     intermission: 0,
     hpMult: 1,
     speedMult: 1,
+    rewarded: 0,
 
     reset() {
       this.n = 0;
@@ -2821,6 +2978,7 @@
       this.intermission = 0;
       this.hpMult = 1;
       this.speedMult = 1;
+      this.rewarded = 0;
     },
 
     buildQueue(n, bossSupport) {
@@ -2898,6 +3056,12 @@
         if (this.queue.length === 0) this.mode = 'clearing';
       } else if (this.mode === 'clearing') {
         if (enemies.length === 0) {
+          if (this.rewarded !== this.n) {
+            this.rewarded = this.n;
+            const reward = 8 + this.n * 2;
+            game.lastWaveReward = reward;
+            grantCoins(reward, 'ВОЛНА ' + this.n);
+          }
           const p = game.player;
           if (p && p.alive && p.hp < p.maxHp) {
             const heal = Math.min(12, p.maxHp - p.hp);
@@ -3337,14 +3501,19 @@
     if (!touchMode && !mouse.inside) return;
     let cx = mouse.sx;
     let cy = mouse.sy;
-    if (touchMode && game.player) {
+    let autoLock = false;
+    if (touchMode && touch.autoAim && autoAimTarget && !autoAimTarget.dead) {
+      cx = autoAimTarget.x - camera.x;
+      cy = autoAimTarget.y - camera.y;
+      autoLock = true;
+    } else if (touchMode && game.player) {
       cx = game.player.x - camera.x + Math.cos(game.player.angle) * 220;
       cy = game.player.y - camera.y + Math.sin(game.player.angle) * 220;
     }
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(ambT * 0.9);
-    ctx.strokeStyle = 'rgba(62,233,255,0.82)';
+    ctx.rotate(autoLock ? 0 : ambT * 0.9);
+    ctx.strokeStyle = autoLock ? 'rgba(255,182,72,0.95)' : 'rgba(62,233,255,0.82)';
     ctx.lineWidth = 1.3;
     ctx.setLineDash([4, 6]);
     ctx.beginPath();
@@ -3532,6 +3701,12 @@
       hudCache.best = best;
     }
 
+    const coins = Math.floor(game.coins);
+    if (force || hudCache.coins !== coins) {
+      if (ui.hudCoins) ui.hudCoins.textContent = U.formatInt(coins);
+      hudCache.coins = coins;
+    }
+
     const wave = waves.n || 1;
     if (force || hudCache.wave !== wave) {
       ui.waveNum.textContent = String(wave);
@@ -3598,7 +3773,7 @@
   function updateTitleMeta() {
     const total = DATA.ENEMIES.length + DATA.BOSSES.length;
     ui.titleMeta.textContent =
-      'ИЗУЧЕНО ' + codexCount() + ' / ' + total + ' · РЕКОРД ' + U.formatInt(game.best);
+      'ИЗУЧЕНО ' + codexCount() + ' / ' + total + ' · РЕКОРД ' + U.formatInt(game.best) + ' · ◆ ' + U.formatInt(game.coins);
     ui.titleBest.textContent = U.formatInt(game.best);
     ui.codexProgress.textContent = 'ИЗУЧЕНО ' + codexCount() + ' / ' + total;
   }
@@ -3666,7 +3841,9 @@
       dims.textContent = map.w + '×' + map.h;
       const flag = document.createElement('span');
       if (isMission) flag.className = 'mission-flag';
-      flag.textContent = isMission ? (item.crystals.length + ' КРИСТАЛЛА') : (map.waves + ' ВОЛН');
+      flag.textContent = isMission
+        ? (item.crystals.length + ' КРИСТАЛЛА · ◆ ' + (item.reward || 0))
+        : (map.waves + ' ВОЛН');
       foot.append(dims, flag);
       body.append(tag, name, desc, foot);
       card.append(thumb, body);
@@ -3704,13 +3881,26 @@
     ui.shipGrid.innerHTML = '';
     const mission = currentMissionObj();
     const map = currentMapObj();
-    ui.shipSector.textContent = 'ПОДГОТОВКА · ' + (mission ? mission.name : map.name);
+    ui.shipSector.textContent = 'ПОДГОТОВКА · ' + (mission ? mission.name : map.name) +
+      ' · ◆ ' + U.formatInt(game.coins);
     for (const ship of DATA.SHIPS) {
+      const owned = isShipOwned(ship.id);
+      const selected = ship.id === game.shipId;
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'ship-card' + (ship.id === game.shipId ? ' selected' : '');
+      card.className = 'ship-card' + (owned ? ' owned' : ' locked') + (selected ? ' selected' : '');
       card.style.setProperty('--ship-accent', ship.color);
-      card.setAttribute('aria-label', ship.name);
+      card.setAttribute('aria-label', owned
+        ? ship.name
+        : ship.name + ' · купить за ' + shipPrice(ship) + ' монет');
+
+      if (!owned) {
+        const price = document.createElement('span');
+        price.className = 'ship-price';
+        price.textContent = '◆ ' + shipPrice(ship);
+        card.append(price);
+        card.title = 'Купить за ' + shipPrice(ship) + ' монет';
+      }
 
       const glyph = document.createElement('span');
       glyph.className = 'ship-glyph';
@@ -3735,15 +3925,56 @@
 
       card.append(glyph, role, name, stats, ability, passive);
       card.addEventListener('click', () => {
-        game.shipId = ship.id;
-        renderShipCards();
-        SFX.play('click');
+        buyOrSelectShip(ship);
       });
       ui.shipGrid.appendChild(card);
     }
   }
 
+  function buyOrSelectShip(ship) {
+    if (state !== 'SHIPS') return;
+    if (isShipOwned(ship.id)) {
+      game.shipId = ship.id;
+      renderShipCards();
+      updateCoinUI();
+      SFX.play('click');
+      return;
+    }
+    const price = shipPrice(ship);
+    if (game.coins < price) {
+      showToast('НУЖНО ЕЩЁ ' + U.formatInt(price - game.coins) + ' МОНЕТ');
+      SFX.play('click');
+      return;
+    }
+    game.coins -= price;
+    game.ownedShips.push(ship.id);
+    game.shipId = ship.id;
+    saveCoins();
+    saveOwnedShips();
+    renderShipCards();
+    updateCoinUI();
+    showToast('КУПЛЕНО · ' + ship.name);
+    SFX.play('upgrade');
+  }
+
+  function selectShipByIndex(index) {
+    const ship = DATA.SHIPS[index];
+    if (!ship) return;
+    if (isShipOwned(ship.id)) {
+      game.shipId = ship.id;
+      renderShipCards();
+      SFX.play('click');
+    } else {
+      buyOrSelectShip(ship);
+    }
+  }
+
   function startSelectedRun() {
+    if (!isShipOwned(game.shipId)) {
+      showToast('СНАЧАЛА КУПИТЕ КОРАБЛЬ');
+      renderShipCards();
+      return;
+    }
     startRun(game.mapId, game.mode === 'mission' ? game.missionId : null, game.shipId);
   }
 
@@ -3898,6 +4129,7 @@
     game.bot.fire = false;
     game.bot.dash = false;
     ui.upgradeWave.textContent = String(waves.n || 1);
+    updateCoinUI();
     buildUpgradeCards(upgradeOptions);
     setScreen('upgrade');
     SFX.play('upgradeOpen');
@@ -3941,6 +4173,9 @@
     setCurrentMap(map, mission);
     game.score = 0;
     game.kills = 0;
+    game.runCoins = 0;
+    game.lastWaveReward = 0;
+    game.lastCompletionReward = 0;
     game.streak = 0;
     game.comboTimer = 0;
     game.comboMult = 1;
@@ -4019,6 +4254,7 @@
     if (mapId !== undefined) game.mapId = mapId;
     if (missionId !== undefined) game.missionId = missionId;
     if (shipId !== undefined) game.shipId = shipId;
+    if (!isShipOwned(game.shipId)) game.shipId = DATA.SHIPS[0].id;
     game.mode = game.missionId ? 'mission' : 'survival';
     SFX.unlock();
     resetRun();
@@ -4094,6 +4330,9 @@
     }
 
     const mission = currentMissionObj();
+    const completionReward = mission ? (mission.reward || 0) : 400;
+    game.lastCompletionReward = completionReward;
+    grantCoins(completionReward, mission ? 'МИССИЯ' : 'СЕКТОР');
     ui.victoryEyebrow.textContent = mission ? 'МИССИЯ ВЫПОЛНЕНА' : 'СЕКТОР ЗАЧИЩЕН';
     ui.victoryTitle.textContent = mission ? 'ЦЕЛЬ УНИЧТОЖЕНА' : '50 ВОЛН ПОЗАДИ';
     ui.victorySub.textContent = mission
@@ -4137,6 +4376,7 @@
     ui.overEyebrow.textContent = isRecord
       ? 'СИГНАЛ ПОТЕРЯН · НОВЫЙ РЕКОРД'
       : 'СИГНАЛ ПОТЕРЯН';
+    updateCoinUI();
 
     setScreen('over');
     ui.hud.classList.remove('visible');
@@ -4289,11 +4529,11 @@
     if (state === 'SHIPS') {
       if (code === 'Escape') openMaps();
       else if (code === 'Enter') startSelectedRun();
-      else if (code === 'Digit1') { game.shipId = DATA.SHIPS[0].id; renderShipCards(); }
-      else if (code === 'Digit2') { game.shipId = DATA.SHIPS[1].id; renderShipCards(); }
-      else if (code === 'Digit3') { game.shipId = DATA.SHIPS[2].id; renderShipCards(); }
-      else if (code === 'Digit4') { game.shipId = DATA.SHIPS[3].id; renderShipCards(); }
-      else if (code === 'Digit5') { game.shipId = DATA.SHIPS[4].id; renderShipCards(); }
+      else if (code === 'Digit1') selectShipByIndex(0);
+      else if (code === 'Digit2') selectShipByIndex(1);
+      else if (code === 'Digit3') selectShipByIndex(2);
+      else if (code === 'Digit4') selectShipByIndex(3);
+      else if (code === 'Digit5') selectShipByIndex(4);
       return;
     }
     if (state === 'CODEX') {
@@ -4340,10 +4580,15 @@
     touch.moveY = 0;
     touch.firing = false;
     touch.aimActive = false;
+    touch.aimHeld = false;
+    touch.autoAim = false;
+    touch.autoFireTimer = 0;
+    autoAimTarget = null;
     touch.dash = false;
     touch.ability = false;
     if (ui.stickMoveKnob) ui.stickMoveKnob.style.transform = 'translate(-50%, -50%)';
     if (ui.stickAimKnob) ui.stickAimKnob.style.transform = 'translate(-50%, -50%)';
+    setAimCaption(false);
   }
 
   function bindTouchControls() {
@@ -4354,7 +4599,7 @@
     ]) {
       if (!cfg.el) continue;
       let pointerId = null;
-      const update = (e) => {
+      const update = (e, fromDown = false) => {
         const rect = cfg.el.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
         const cy = rect.top + rect.height / 2;
@@ -4371,15 +4616,31 @@
         cfg.knob.style.transform =
           'translate(-50%, -50%) translate(' + dx * 0.62 + 'px, ' + dy * 0.62 + 'px)';
         if (cfg.isAim) {
+          touch.aimHeld = true;
           const mag = Math.hypot(nx, ny);
-          if (mag > 0.16) {
+          if (fromDown) {
+            // A tap anywhere on the aim stick means: pick the nearest target.
+            touch.autoAim = true;
+            touch.autoFireTimer = 0;
+            touch.firing = true;
+            touch.aimActive = true;
+            setAimCaption(true);
+          } else if (mag > 0.16) {
+            // A deliberate drag switches back to manual aim.
             const a = Math.atan2(ny, nx);
+            touch.autoAim = false;
+            touch.autoFireTimer = 0;
             touch.aimX = Math.cos(a);
             touch.aimY = Math.sin(a);
             touch.aimActive = true;
             touch.firing = true;
+            autoAimTarget = null;
+            setAimCaption(false);
           } else {
-            touch.firing = false;
+            touch.autoAim = true;
+            touch.firing = true;
+            touch.aimActive = true;
+            setAimCaption(true);
           }
         } else {
           touch.moveX = nx;
@@ -4390,8 +4651,18 @@
         pointerId = null;
         cfg.knob.style.transform = 'translate(-50%, -50%)';
         if (cfg.isAim) {
-          touch.firing = false;
-          touch.aimActive = false;
+          touch.aimHeld = false;
+          if (touch.autoAim) {
+            // Tap/hold ended: keep a short aim-assisted burst, then stop.
+            touch.autoFireTimer = 0.45;
+            touch.firing = true;
+            touch.aimActive = true;
+          } else {
+            touch.firing = false;
+            touch.aimActive = false;
+            autoAimTarget = null;
+            setAimCaption(false);
+          }
         } else {
           touch.moveX = 0;
           touch.moveY = 0;
@@ -4402,7 +4673,7 @@
         SFX.unlock();
         pointerId = e.pointerId;
         cfg.el.setPointerCapture(e.pointerId);
-        update(e);
+        update(e, true);
       });
       cfg.el.addEventListener('pointermove', (e) => {
         if (e.pointerId !== pointerId) return;
@@ -4810,6 +5081,8 @@
       bossKilled: game.bossKilled,
       bossesKilled: game.bossesKilled,
       codex: codexCount(),
+      coins: game.coins,
+      runCoins: game.runCoins,
     };
     state = 'PAUSED';
     setScreen(null);
@@ -4873,7 +5146,14 @@
       overdriveTime: game.player ? Math.round((game.player.overdriveTime || 0) * 10) / 10 : 0,
       touchMode,
       touchFire: touch.firing,
+      touchAutoAim: touch.autoAim,
+      autoTarget: autoAimTarget && !autoAimTarget.dead
+        ? { x: Math.round(autoAimTarget.x), y: Math.round(autoAimTarget.y) } : null,
       touchMove: [Math.round(touch.moveX * 100) / 100, Math.round(touch.moveY * 100) / 100],
+      coins: game.coins,
+      runCoins: game.runCoins,
+      ownedShips: [...game.ownedShips],
+      camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
       enemies: enemies.length,
       particles: FX.count(),
       best: game.best,
@@ -4912,7 +5192,8 @@
       waves.begin(Math.max(1, Math.min(50, n | 0)));
     },
     enemyInfo: () => ({
-      player: game.player ? { x: Math.round(game.player.x), y: Math.round(game.player.y), vx: Math.round(game.player.vx || 0), vy: Math.round(game.player.vy || 0) } : null,
+      player: game.player ? { x: Math.round(game.player.x), y: Math.round(game.player.y), vx: Math.round(game.player.vx || 0), vy: Math.round(game.player.vy || 0), angle: Math.round((game.player.angle || 0) * 100) / 100 } : null,
+      camera: { x: Math.round(camera.x), y: Math.round(camera.y) },
       waveMode: waves.mode,
       queue: waves.queue.length,
       enemies: enemies.map((e) => ({
@@ -4981,6 +5262,8 @@
     initDust();
     game.best = loadBest();
     game.codex = loadCodex();
+    game.coins = loadCoins();
+    game.ownedShips = loadOwnedShips();
     const mapParam = params.get('map');
     if (mapParam && DATA.MAPS.some((m) => m.id === mapParam)) game.mapId = mapParam;
     const missionParam = params.get('mission');
@@ -4994,15 +5277,22 @@
     }
     const shipParam = params.get('ship');
     if (shipParam && DATA.SHIPS.some((x) => x.id === shipParam)) game.shipId = shipParam;
+    if (!isShipOwned(game.shipId)) game.shipId = DATA.SHIPS[0].id;
     syncMuteUi();
     bindEvents();
     bindTouchControls();
     stage.classList.toggle('touch-mode', touchMode);
+    if (ui.hint) {
+      ui.hint.textContent = touchMode
+        ? 'ЛЕВЫЙ СТИК — ДВИЖЕНИЕ · ПРАВЫЙ — ПРИЦЕЛ · ТАП — АВТО-ОГОНЬ · РЫВОК/СПОСОБНОСТЬ — КНОПКИ'
+        : 'WASD — движение · мышь — прицел · ЛКМ — огонь · Space — рывок · E — способность · P — пауза';
+    }
     resetRun();
     state = 'TITLE';
     setScreen('title');
     ui.hud.classList.remove('visible');
     updateTitleMeta();
+    updateCoinUI();
     updateHud(true);
     lastFrame = performance.now();
     requestAnimationFrame(frame);

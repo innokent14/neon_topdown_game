@@ -39,7 +39,7 @@ tools/           локальный Android SDK (gitignored)
   два виртуальных стика (лево — движение, право — прицел/огонь) + кнопки
   рывка/способности/паузы.
 - **Android**: нативная WebView-обёртка, assets = www/, landscape, fullscreen;
-  сборка через локальный SDK, APK в `android/neon-arena.apk`.
+  сборка через локальный SDK, APK в `android/neon-arena-1.1.apk` (v1.1, versionCode 2).
 
 ## Статус
 

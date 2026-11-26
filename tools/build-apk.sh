@@ -8,7 +8,7 @@ PLATFORM="$SDK/platforms/android-34/android.jar"
 ANDROID="$ROOT/android"
 BUILD="$ROOT/tools/apk-build"
 ASSETS="$BUILD/assets"
-OUT="$ANDROID/neon-arena.apk"
+OUT="$ANDROID/neon-arena-1.1.apk"
 
 if [ ! -x "$BT/aapt2" ] || [ ! -f "$PLATFORM" ]; then
   echo "Android SDK packages missing. Run tools/install-sdk-pack.sh first." >&2
@@ -42,6 +42,12 @@ javac --release 8 -classpath "$PLATFORM" -d "$BUILD/classes" \
   "$ANDROID/src/com/neonarena/game/MainActivity.java"
 "$BT/d8" --min-api 23 --lib "$PLATFORM" --output "$BUILD/dex" \
   "$BUILD"/classes/com/neonarena/game/*.class
+
+# fail early if nested MainActivity classes did not make it into the dex
+if ! "$BT/dexdump" "$BUILD/dex/classes.dex" 2>/dev/null | grep -q 'MainActivity\$1'; then
+  echo "ERROR: MainActivity nested classes missing from classes.dex" >&2
+  exit 1
+fi
 
 # add dex to apk
 python3 - "$BUILD/unsigned.apk" "$BUILD/dex/classes.dex" <<'PY'

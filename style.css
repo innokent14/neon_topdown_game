@@ -1582,3 +1582,5 @@ kbd {
   .codex-progress { font-size: 7px; letter-spacing: .1em; }
   #codex-back { padding: 8px 12px; font-size: 8px; }
 }
+
+.title-panel .ver { color: var(--cyan); opacity: .8; letter-spacing: .12em; }

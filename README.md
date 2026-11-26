@@ -29,18 +29,24 @@ python3 -m http.server 8080
 
 ## Android APK
 
-Готовая debug-подписанная сборка: [`android/neon-arena.apk`](android/neon-arena.apk)
+Готовая debug-подписанная сборка **v1.1** (versionCode 2): [`android/neon-arena-1.1.apk`](android/neon-arena-1.1.apk)
 (WebView, landscape, immersive fullscreen, без INTERNET permission).
 
+> **Важно:** старый файл `neon-arena.apk` / v1.0, скачанный ранее, собран без
+> вложенных классов `MainActivity` и падает с `ClassNotFoundException`.
+> Устанавливайте только `neon-arena-1.1.apk`; в главном меню должно быть
+> написано **v1.1**. Версия 1.1 имеет versionCode 2 и не даст откатиться на
+> старую сборку.
+
 ```bash
-adb install -r android/neon-arena.apk
+adb install -r android/neon-arena-1.1.apk
 ```
 
 Сборка из исходников:
 
 ```bash
 ./tools/setup-android-sdk.sh   # один раз: SDK packages в tools/android-sdk
-./tools/build-apk.sh           # пересобирает android/neon-arena.apk
+./tools/build-apk.sh           # пересобирает android/neon-arena-1.1.apk
 ```
 
 Нужны JDK 17 и Python 3. Скрипт собирает WebView-обёртку (minSdk 23,
@@ -195,8 +201,8 @@ chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
 
 Устройство: **Infinix X6716, Android 13, 1080×2400, WebView 157**.
 
-- APK установлен через `adb install -r`, запускается `MainActivity`, без INTERNET
-  permission и без падений при старте.
+- APK **v1.1** установлен через `adb install -r`, запускается `MainActivity`, без INTERNET
+  permission и без падений при старте. Номер версии виден в главном меню.
 - Пройден полный UI-путь: главное меню → выбор сектора → выбор корабля → бой →
   улучшение → пауза → журнал → миссия с кристаллами → босс → победа → поражение.
 - **Два касания одновременно**: левый стик + правый стик. В WebView

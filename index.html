@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NEON ARENA — выживи в волнах</title>
+<meta name="description" content="Простая неоновая top-down стрелялка: держись против бесконечных волн врагов.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="1200" height="700" aria-label="Игровое поле"></canvas>
+
+    <div id="vignette" aria-hidden="true"></div>
+    <div id="scanlines" aria-hidden="true"></div>
+    <div id="damage-flash" aria-hidden="true"></div>
+
+    <div id="hud" class="hud" aria-hidden="true">
+      <div class="hud-top">
+        <div class="hud-left">
+          <div class="stat-label">КОРПУС</div>
+          <div class="hp-row">
+            <div class="hp-track"><div class="hp-fill" id="hp-fill"></div></div>
+            <div class="hp-num" id="hp-num">100</div>
+          </div>
+          <div class="mini-row">
+            <span class="mini-label">РЫВОК</span>
+            <div class="mini-track"><div class="mini-fill dash" id="dash-fill"></div></div>
+          </div>
+          <div class="mini-row heat-row" id="heat-row">
+            <span class="mini-label" id="heat-label">НАГРЕВ</span>
+            <div class="mini-track heat-track"><div class="mini-fill heat" id="heat-fill"></div></div>
+          </div>
+          <div class="mini-row over-row" id="over-row">
+            <span class="mini-label">ИМПУЛЬС</span>
+            <div class="mini-track"><div class="mini-fill over" id="over-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="wave-label">ВОЛНА</div>
+          <div class="wave-num" id="wave-num">1</div>
+          <div class="wave-left">ОСТАЛОСЬ <span id="wave-left">6</span></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="stat-label">СЧЁТ</div>
+          <div class="score" id="score">0</div>
+          <div class="best">РЕКОРД <span id="best">0</span></div>
+          <div class="combo" id="combo">
+            <span id="combo-mult">×1</span>
+            <div class="combo-track"><div id="combo-fill"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hint" id="hint">WASD — движение · мышь — прицел · ЛКМ — огонь · Space — рывок · P — пауза</div>
+    </div>
+
+    <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
+
+    <div class="screen active" id="screen-title">
+      <div class="panel title-panel">
+        <div class="eyebrow">ВЫЖИВИ В ВОЛНАХ</div>
+        <h1 class="title">NEON<br><span>ARENA</span></h1>
+        <p class="tagline">Ты — последний сигнал в мёртвой сети.<br>Держись как можно дольше.</p>
+        <button class="btn primary" id="btn-play" type="button">ИГРАТЬ <span class="key">Enter</span></button>
+        <div class="controls">
+          <div><kbd>WASD</kbd><span>движение</span></div>
+          <div><kbd>ЛКМ</kbd><span>огонь</span></div>
+          <div><kbd>Space</kbd><span>рывок</span></div>
+          <div><kbd>P</kbd><span>пауза</span></div>
+        </div>
+        <div class="title-best">РЕКОРД · <span id="title-best">0</span></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-pause">
+      <div class="panel">
+        <div class="eyebrow">СИГНАЛ ПРИОСТАНОВЛЕН</div>
+        <h2 class="screen-title">ПАУЗА</h2>
+        <p class="screen-sub">Мир подождёт. Недолго.</p>
+        <div class="btn-row">
+          <button class="btn primary" id="btn-resume" type="button">ПРОДОЛЖИТЬ <span class="key">P</span></button>
+          <button class="btn" id="btn-restart" type="button">ЗАНОВО <span class="key">R</span></button>
+        </div>
+        <div class="controls small">
+          <div><kbd>WASD</kbd><span>движение</span></div>
+          <div><kbd>ЛКМ</kbd><span>огонь</span></div>
+          <div><kbd>Space</kbd><span>рывок</span></div>
+          <div><kbd>M</kbd><span>звук</span></div>
+        </div>
+        <div class="build" id="build-list">МОДУЛИ: —</div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-over">
+      <div class="panel over-panel">
+        <div class="eyebrow" id="over-eyebrow">СИГНАЛ ПОТЕРЯН</div>
+        <h2 class="screen-title">ВЫ ПАЛИ</h2>
+        <div class="over-stats">
+          <div><span class="stat-label">ВОЛНА</span><strong id="over-wave">1</strong></div>
+          <div><span class="stat-label">СЧЁТ</span><strong id="over-score">0</strong></div>
+          <div><span class="stat-label">РЕКОРД</span><strong id="over-best">0</strong></div>
+        </div>
+        <div class="record" id="record-note">НОВЫЙ РЕКОРД</div>
+        <div class="btn-row">
+          <button class="btn primary" id="btn-again" type="button">ЕЩЁ РАЗ <span class="key">R</span></button>
+          <button class="btn" id="btn-menu" type="button">В МЕНЮ <span class="key">Esc</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-upgrade">
+      <div class="upgrade-wrap">
+        <div class="eyebrow">ВОЛНА <span id="upgrade-wave">1</span> ЗАЧИЩЕНА</div>
+        <h2 class="screen-title">УЛУЧШЕНИЕ</h2>
+        <p class="screen-sub">Выбери один модуль — он останется до конца забега</p>
+        <div class="cards" id="upgrade-cards"></div>
+        <div class="upgrade-hint">1 / 2 / 3 — выбрать · клик по карте</div>
+      </div>
+    </div>
+
+    <button id="mute-btn" class="mute-btn" type="button" title="Звук (M)" aria-label="Переключить звук" aria-pressed="false">♪</button>
+    <div id="error-overlay" class="error-overlay" hidden></div>
+    <div id="smoke-out" hidden></div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/game.js"></script>
+<script src="js/smoke.js"></script>
+</body>
+</html>

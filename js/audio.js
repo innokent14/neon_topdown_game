@@ -103,6 +103,18 @@ const SFX = (() => {
       noise(0.5, 0.05, 'bandpass', 2400, 500, 0, 0.9);
       tone('sawtooth', 150, 72, 0.38, 0.03);
     },
+    ability() {
+      tone('triangle', 520, 980, 0.22, 0.035);
+      noise(0.1, 0.02, 'bandpass', 1400, 2600, 0, 1.2);
+    },
+    shield() {
+      tone('sine', 330, 660, 0.3, 0.04);
+      tone('triangle', 495, 990, 0.28, 0.025, 0.04);
+    },
+    nova() {
+      noise(0.5, 0.08, 'lowpass', 1800, 100, 0, 0.9);
+      tone('sine', 120, 38, 0.5, 0.08);
+    },
     upgradeOpen() {
       [392, 523, 659].forEach((f, i) => tone('triangle', f, f, 0.2, 0.028, i * 0.07));
     },

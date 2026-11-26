@@ -16,7 +16,7 @@
     try {
       const api = window.__NEON__;
       if (!api) throw new Error('window.__NEON__ отсутствует');
-      const result = api.smokeRun(75);
+      const result = api.smokeRun(320);
       const checks = {
         wave3: result.wave >= 3,
         sentries: result.sentry === true,
@@ -26,6 +26,8 @@
         scored: result.score > 0 && result.kills > 0,
         upgraded: result.upgrades >= 2,
         overheated: result.overheats > 0,
+        boss: result.bossSeen === true && result.bossKilled === true,
+        codex: result.codex >= 8,
         noErrors: errors.length === 0,
       };
       const pass = Object.values(checks).every(Boolean);

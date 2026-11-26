@@ -1,2 +1,9 @@
 .chrome-*/
 .DS_Store
+tools/android-sdk/
+tools/apk-build/
+tools/dl/
+tools/*.zip
+tools/repo.xml
+tools/debug.keystore
+android/*.idsig

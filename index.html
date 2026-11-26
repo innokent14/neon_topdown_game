@@ -2,10 +2,15 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>NEON ARENA — выживи в волнах</title>
-<meta name="description" content="Простая неоновая top-down стрелялка: держись против бесконечных волн врагов.">
+<meta name="description" content="Неоновая top-down стрелялка: 5 карт, 15 врагов, боссы, корабли, журнал и миссии с кристаллами.">
+<meta name="theme-color" content="#05070f">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 </head>
 <body>
 <div id="app">
@@ -19,7 +24,7 @@
     <div id="hud" class="hud" aria-hidden="true">
       <div class="hud-top">
         <div class="hud-left">
-          <div class="stat-label">КОРПУС</div>
+          <div class="stat-label">КОРПУС <span class="hud-ship" id="hud-ship">ВЕКТОР</span></div>
           <div class="hp-row">
             <div class="hp-track"><div class="hp-fill" id="hp-fill"></div></div>
             <div class="hp-num" id="hp-num">100</div>
@@ -36,12 +41,23 @@
             <span class="mini-label">ИМПУЛЬС</span>
             <div class="mini-track"><div class="mini-fill over" id="over-fill"></div></div>
           </div>
+          <div class="ability-row" id="ability-row">
+            <span class="ability-key">E</span>
+            <span class="ability-name" id="ability-name">ФОРСАЖ</span>
+            <div class="mini-track"><div class="mini-fill ability" id="ability-fill"></div></div>
+          </div>
         </div>
 
         <div class="hud-center">
+          <div class="map-label" id="hud-map">НЕОНОВАЯ АРЕНА</div>
           <div class="wave-label">ВОЛНА</div>
-          <div class="wave-num" id="wave-num">1</div>
+          <div class="wave-num"><span id="wave-num">1</span><span class="wave-total" id="wave-total">/50</span></div>
           <div class="wave-left">ОСТАЛОСЬ <span id="wave-left">6</span></div>
+          <div class="objective" id="objective" hidden></div>
+          <div class="boss-wrap" id="boss-wrap" hidden>
+            <div class="boss-name" id="boss-name">РАЗЛОМ</div>
+            <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+          </div>
         </div>
 
         <div class="hud-right">
@@ -52,49 +68,121 @@
             <span id="combo-mult">×1</span>
             <div class="combo-track"><div id="combo-fill"></div></div>
           </div>
+          <canvas id="minimap" class="minimap" width="180" height="112" aria-hidden="true"></canvas>
         </div>
       </div>
 
-      <div class="hint" id="hint">WASD — движение · мышь — прицел · ЛКМ — огонь · Space — рывок · P — пауза</div>
+      <div class="hint" id="hint">WASD — движение · мышь — прицел · ЛКМ — огонь · Space — рывок · E — способность · P — пауза</div>
     </div>
 
     <div id="wave-banner" class="wave-banner" aria-live="polite"></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
 
+    <!-- main menu -->
     <div class="screen active" id="screen-title">
       <div class="panel title-panel">
         <div class="eyebrow">ВЫЖИВИ В ВОЛНАХ</div>
         <h1 class="title">NEON<br><span>ARENA</span></h1>
-        <p class="tagline">Ты — последний сигнал в мёртвой сети.<br>Держись как можно дольше.</p>
-        <button class="btn primary" id="btn-play" type="button">ИГРАТЬ <span class="key">Enter</span></button>
+        <p class="tagline">Пять секторов. Пятнадцать врагов. Пять боссов.<br>Последний сигнал ещё держится.</p>
+        <button class="btn primary" id="btn-play" type="button">В БОЙ <span class="key">Enter</span></button>
+        <div class="btn-row tight">
+          <button class="btn" id="btn-hangar" type="button">АНГАР</button>
+          <button class="btn" id="btn-codex" type="button">ЖУРНАЛ</button>
+        </div>
+        <div class="title-meta" id="title-meta">ИЗУЧЕНО 0 / 20 · РЕКОРД 0</div>
         <div class="controls">
           <div><kbd>WASD</kbd><span>движение</span></div>
           <div><kbd>ЛКМ</kbd><span>огонь</span></div>
           <div><kbd>Space</kbd><span>рывок</span></div>
-          <div><kbd>P</kbd><span>пауза</span></div>
+          <div><kbd>E</kbd><span>способность</span></div>
         </div>
         <div class="title-best">РЕКОРД · <span id="title-best">0</span></div>
       </div>
     </div>
 
+    <!-- map select -->
+    <div class="screen" id="screen-maps">
+      <div class="select-wrap">
+        <div class="eyebrow">ВЫБОР СЕКТОРА</div>
+        <h2 class="screen-title">КАРТА</h2>
+        <div class="tabs" id="map-tabs">
+          <button class="tab active" id="tab-survival" type="button">ВЫЖИВАНИЕ · 50 ВОЛН</button>
+          <button class="tab" id="tab-missions" type="button">МИССИИ · КРИСТАЛЛЫ</button>
+        </div>
+        <div class="map-grid" id="map-grid"></div>
+        <div class="btn-row">
+          <button class="btn" id="maps-back" type="button">← НАЗАД</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ship select -->
+    <div class="screen" id="screen-ships">
+      <div class="select-wrap wide">
+        <div class="eyebrow" id="ship-sector">ПОДГОТОВКА · НЕОНОВАЯ АРЕНА</div>
+        <h2 class="screen-title">КОРАБЛЬ</h2>
+        <div class="ship-grid" id="ship-grid"></div>
+        <div class="btn-row">
+          <button class="btn" id="ship-back" type="button">← НАЗАД</button>
+          <button class="btn primary" id="ship-start" type="button">НАЧАТЬ <span class="key">Enter</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- journal / codex -->
+    <div class="screen" id="screen-codex">
+      <div class="codex-wrap">
+        <div class="codex-head">
+          <div class="codex-heading">
+            <div class="eyebrow">АРХИВ СЕТИ</div>
+            <h2 class="screen-title">ЖУРНАЛ</h2>
+          </div>
+          <div class="tabs">
+            <button class="tab active" id="codex-tab-enemies" type="button">ВРАГИ</button>
+            <button class="tab" id="codex-tab-bosses" type="button">БОССЫ</button>
+          </div>
+        </div>
+        <div class="codex-body">
+          <div class="codex-list" id="codex-list"></div>
+          <div class="codex-detail" id="codex-detail"></div>
+        </div>
+        <div class="codex-foot">
+          <span class="codex-progress" id="codex-progress">ИЗУЧЕНО 0 / 20</span>
+          <button class="btn" id="codex-back" type="button">НАЗАД <span class="key">Esc</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- pause -->
     <div class="screen" id="screen-pause">
       <div class="panel">
-        <div class="eyebrow">СИГНАЛ ПРИОСТАНОВЛЕН</div>
+        <div class="eyebrow" id="pause-map">СИГНАЛ ПРИОСТАНОВЛЕН</div>
         <h2 class="screen-title">ПАУЗА</h2>
         <p class="screen-sub">Мир подождёт. Недолго.</p>
         <div class="btn-row">
           <button class="btn primary" id="btn-resume" type="button">ПРОДОЛЖИТЬ <span class="key">P</span></button>
-          <button class="btn" id="btn-restart" type="button">ЗАНОВО <span class="key">R</span></button>
+          <button class="btn" id="btn-pause-codex" type="button">ЖУРНАЛ</button>
         </div>
-        <div class="controls small">
-          <div><kbd>WASD</kbd><span>движение</span></div>
-          <div><kbd>ЛКМ</kbd><span>огонь</span></div>
-          <div><kbd>Space</kbd><span>рывок</span></div>
-          <div><kbd>M</kbd><span>звук</span></div>
+        <div class="btn-row tight">
+          <button class="btn" id="btn-restart" type="button">ЗАНОВО <span class="key">R</span></button>
+          <button class="btn" id="btn-pause-menu" type="button">В МЕНЮ <span class="key">Esc</span></button>
         </div>
         <div class="build" id="build-list">МОДУЛИ: —</div>
       </div>
     </div>
 
+    <!-- upgrade -->
+    <div class="screen" id="screen-upgrade">
+      <div class="upgrade-wrap">
+        <div class="eyebrow">ВОЛНА <span id="upgrade-wave">1</span> ЗАЧИЩЕНА</div>
+        <h2 class="screen-title">УЛУЧШЕНИЕ</h2>
+        <p class="screen-sub">Выбери один модуль — он останется до конца забега</p>
+        <div class="cards" id="upgrade-cards"></div>
+        <div class="upgrade-hint">1 / 2 / 3 — выбрать · клик по карте</div>
+      </div>
+    </div>
+
+    <!-- game over -->
     <div class="screen" id="screen-over">
       <div class="panel over-panel">
         <div class="eyebrow" id="over-eyebrow">СИГНАЛ ПОТЕРЯН</div>
@@ -112,13 +200,40 @@
       </div>
     </div>
 
-    <div class="screen" id="screen-upgrade">
-      <div class="upgrade-wrap">
-        <div class="eyebrow">ВОЛНА <span id="upgrade-wave">1</span> ЗАЧИЩЕНА</div>
-        <h2 class="screen-title">УЛУЧШЕНИЕ</h2>
-        <p class="screen-sub">Выбери один модуль — он останется до конца забега</p>
-        <div class="cards" id="upgrade-cards"></div>
-        <div class="upgrade-hint">1 / 2 / 3 — выбрать · клик по карте</div>
+    <!-- victory -->
+    <div class="screen" id="screen-victory">
+      <div class="panel">
+        <div class="eyebrow" id="victory-eyebrow">СЕКТОР ЗАЧИЩЕН</div>
+        <h2 class="screen-title" id="victory-title">ПОБЕДА</h2>
+        <p class="screen-sub" id="victory-sub">Сеть потеряла ещё один сектор.</p>
+        <div class="over-stats">
+          <div><span class="stat-label">ВОЛНЫ</span><strong id="victory-waves">50</strong></div>
+          <div><span class="stat-label">СЧЁТ</span><strong id="victory-score">0</strong></div>
+          <div><span class="stat-label">УБИЙСТВА</span><strong id="victory-kills">0</strong></div>
+        </div>
+        <div class="record on" id="victory-record">НОВЫЙ РЕКОРД</div>
+        <div class="btn-row">
+          <button class="btn primary" id="btn-victory-again" type="button">ЕЩЁ РАЗ</button>
+          <button class="btn" id="btn-victory-menu" type="button">В МЕНЮ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="touch-ui" class="touch-ui" aria-hidden="true">
+      <div class="stick-zone move" id="stick-move">
+        <div class="stick-base"></div>
+        <div class="stick-knob" id="stick-move-knob"></div>
+        <span class="stick-caption">ДВИЖЕНИЕ</span>
+      </div>
+      <div class="stick-zone aim" id="stick-aim">
+        <div class="stick-base"></div>
+        <div class="stick-knob" id="stick-aim-knob"></div>
+        <span class="stick-caption">ОГОНЬ</span>
+      </div>
+      <div class="touch-actions">
+        <button class="touch-btn ability" id="touch-ability" type="button">СПОСОБНОСТЬ</button>
+        <button class="touch-btn" id="touch-dash" type="button">РЫВОК</button>
+        <button class="touch-btn icon" id="touch-pause" type="button">II</button>
       </div>
     </div>
 
@@ -129,6 +244,7 @@
 </div>
 
 <script src="js/utils.js"></script>
+<script src="js/data.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/game.js"></script>

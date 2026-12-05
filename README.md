@@ -256,4 +256,4 @@ chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage \
 
 ## Лицензия
 
-Код можно свободно использовать и изменять.
+MIT — см. [LICENSE](LICENSE). Код можно свободно использовать, изменять и распространять.

@@ -7,3 +7,5 @@ tools/*.zip
 tools/repo.xml
 tools/debug.keystore
 android/*.idsig
+
+.dsh-tmp/
